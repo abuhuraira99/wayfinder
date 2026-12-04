@@ -48,8 +48,9 @@ def _ask(argv) -> int:
         from .backends import get_backend
 
         res = Agent(get_backend(a.backend)).run(task, deadline=time.monotonic() + a.budget, trace=trace)
-    out = res.to_output()
+    out = res.to_dict()
     if a.json:
+        out = res.to_output()
         print(json.dumps(out, ensure_ascii=False))
     else:
         print(f"answer     : {out['answer'] or '(no answer found)'}")

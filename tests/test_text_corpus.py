@@ -60,7 +60,7 @@ def test_index_then_query_on_text_corpus(txt_corpus, tmp_path):
                        capture_output=True, text=True, timeout=60, env=env)
     assert p.returncode == 0
     d = json.loads((out / "query_01_output.json").read_text(encoding="utf-8"))
-    assert d["answer"] == "94 C" and d["citations"] == ["notes/release_notes.txt"]
+    assert d["answer"] == "94 C" and d["source_urls"] == ["notes/release_notes.txt"]
 
 
 def test_unreachable_url_and_missing_corpus_still_valid_json(tmp_path):
@@ -69,7 +69,7 @@ def test_unreachable_url_and_missing_corpus_still_valid_json(tmp_path):
                         "--output-dir", str(tmp_path)], capture_output=True, text=True, timeout=60)
     assert p.returncode == 0
     d = json.loads((tmp_path / "x1_output.json").read_text(encoding="utf-8"))
-    assert d == {"answer": "", "citations": [], "source_url": "", "confidence": 0.0}
+    assert d == {"answer": "", "source_urls": []}
 
 
 def test_openai_backend_never_records_endpoint():

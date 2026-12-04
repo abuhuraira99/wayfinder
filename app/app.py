@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Wayfinder - container entry point (thin, standard library only).
 
-    python3 /app/app.py --query-id q01 --query "..." [--url https://...] [--corpus /path]
+    python3 /app/app.py --find-id find_01 --query "..." [--url https://...] [--corpus /path]
     python3 /app/app.py --input tasks.json
     python3 /app/app.py --index /app/corpus
 
-Writes /app/output/<id>_output.json = {"answer", "citations", "source_url", "confidence"}.
+Writes /app/output/<find-id>_output.json = {"answer": str, "source_urls": [str, ...]}.
+--query-id and the other id aliases are still accepted.
 The model lives in the resident server (/app/server.py); this process never loads it.
 Always exits 0.
 """
@@ -32,12 +33,12 @@ def _run() -> None:
             import json
             qid, out = "query", "/app/output"
             for i, t in enumerate(argv):
-                if t.lstrip("-").replace("_", "-") in ("query-id", "id", "qid", "task-id") and i + 1 < len(argv):
+                if t.lstrip("-").replace("_", "-") in ("find-id", "query-id", "id", "qid", "task-id") and i + 1 < len(argv):
                     qid = argv[i + 1]
             try:
                 os.makedirs(out, exist_ok=True)
                 with open(os.path.join(out, f"{qid}_output.json"), "w", encoding="utf-8") as fh:
-                    json.dump({"answer": "", "citations": [], "source_url": "", "confidence": 0.0}, fh)
+                    json.dump({"answer": "", "source_urls": []}, fh)
             except Exception:
                 pass
         return

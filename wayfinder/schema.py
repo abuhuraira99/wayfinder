@@ -43,18 +43,30 @@ class Result:
     pages_visited: int = 0
     hops: int = 0
 
+    def source_urls(self) -> list[str]:
+        """Pages that prove the answer: public URLs when known, else the corpus-relative paths."""
+        if not self.answer:
+            return []
+        cites = [str(c) for c in (self.citations or []) if c]
+        web = [c for c in cites if c.startswith(("http://", "https://"))]
+        src = self.source_url or ""
+        if web:
+            urls = web
+        elif src.startswith(("http://", "https://")):
+            urls = [src]
+        else:
+            urls = cites or ([src] if src else [])
+        return list(dict.fromkeys(urls))
+
     def to_output(self) -> dict:
-        """The exact JSON object written to ``<id>_output.json``."""
-        return {
-            "answer": self.answer or "",
-            "citations": list(self.citations or []) if self.answer else [],
-            "source_url": (self.source_url or "") if self.answer else "",
-            "confidence": round(float(self.confidence or 0.0), 3) if self.answer else 0.0,
-        }
+        """The exact JSON object written to ``<id>_output.json``: ``answer`` and ``source_urls``."""
+        return {"answer": self.answer or "", "source_urls": self.source_urls()}
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d.update(self.to_output())
+        if not self.answer:
+            d.update(citations=[], source_url="", confidence=0.0)
         return d
 
     @classmethod

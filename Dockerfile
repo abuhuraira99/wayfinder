@@ -29,5 +29,5 @@ RUN mkdir -p /app/output /app/corpus /app/index \
  && python3 -c "import sys; sys.path.insert(0, '/app'); import wayfinder.entry, wayfinder.server"
 
 # The supervisor starts the resident model server, restarts it on crash and never exits,
-# so the harness can `docker exec ... python3 /app/app.py --query-id q01 --query ...`.
+# so the harness can `docker exec ... python3 /app/app.py --find-id find_01 --query ...`.
 CMD ["python3", "/app/server.py"]

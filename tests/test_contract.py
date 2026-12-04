@@ -13,7 +13,8 @@ def test_question_aliases(flag):
     assert a.question == "What is X?" and a.qid == "q01"
 
 
-@pytest.mark.parametrize("flag", ["--query-id", "--query_id", "--id", "--qid", "--task-id", "--task_id"])
+@pytest.mark.parametrize("flag", ["--find-id", "--find_id", "--query-id", "--query_id", "--id", "--qid", "--task-id",
+                                  "--task_id", "--request-id"])
 def test_id_aliases(flag):
     assert parse_args([flag, "abc", "--query", "x"]).qid == "abc"
 
@@ -65,13 +66,40 @@ def test_atomic_write_leaves_no_temp_files(tmp_path):
     assert [f.name for f in p.parent.iterdir()] == ["q01_output.json"]
 
 
-def test_output_shape_and_empty_answer_has_no_citations():
+def test_grader_call_shape():
+    """The call the Match 4 grader makes: --find-id names the file, --query is the question."""
+    a = parse_args(["--find-id", "find_03", "--query", "When was it founded?", "--url", "https://a.example/"])
+    assert (a.qid, a.question, a.url) == ("find_03", "When was it founded?", "https://a.example/")
+    assert output_path("/app/output", a.qid).replace("\\", "/") == "/app/output/find_03_output.json"
+
+
+def test_find_flag_text_is_the_question():
+    assert parse_args(["--find-id", "f1", "--find", "Who is the CEO?"]).question == "Who is the CEO?"
+
+
+def test_flags_that_merely_end_in_id_are_not_ids():
+    assert parse_args(["--grid", "3", "--query", "x"]).qid is None
+
+
+def test_id_from_environment(monkeypatch):
+    monkeypatch.setenv("FIND_ID", "find_09")
+    assert parse_args(["--query", "x"]).qid == "find_09"
+    assert parse_args(["--find-id", "find_01", "--query", "x"]).qid == "find_01"
+
+
+def test_output_shape_and_empty_answer_has_no_sources():
     r = Result(answer="", citations=["x.html"], source_url="x", confidence=0.9)
-    out = r.to_output()
-    assert set(out) == {"answer", "citations", "source_url", "confidence"}
-    assert out == {"answer": "", "citations": [], "source_url": "", "confidence": 0.0}
+    assert r.to_output() == {"answer": "", "source_urls": []}
     out = Result(answer="42", citations=["a.html"], source_url="a.html", confidence=0.71234).to_output()
-    assert out["citations"] == ["a.html"] and out["confidence"] == 0.712
+    assert out == {"answer": "42", "source_urls": ["a.html"]}
+
+
+def test_source_urls_prefer_public_urls():
+    r = Result(answer="7", citations=["docs/a.html"], source_url="https://site.example/docs/a.html")
+    assert r.to_output()["source_urls"] == ["https://site.example/docs/a.html"]
+    r = Result(answer="7", citations=["https://s.example/a", "https://s.example/b", "https://s.example/a"],
+               source_url="https://s.example/a")
+    assert r.to_output()["source_urls"] == ["https://s.example/a", "https://s.example/b"]
 
 
 def test_task_files_json_list_object_and_jsonl(tmp_path):

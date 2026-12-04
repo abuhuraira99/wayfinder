@@ -50,16 +50,16 @@ timeout = 600
 
 [[smoke.case]]
 name = "query_01"
-args = ["python3", "/app/app.py", "--query-id", "query_01", "--query", "Which release ships in Q3 FY27?",
+args = ["python3", "/app/app.py", "--find-id", "find_01", "--query", "Which release ships in Q3 FY27?",
         "--corpus", "{corpus}"]
-output = "/app/output/query_01_output.json"
-keys = { answer = "str", citations = "list", source_url = "str", confidence = "number" }
+output = "/app/output/find_01_output.json"
+keys = { answer = "str", source_urls = "list" }
 
 [[smoke.case]]
 name = "no_source"
-args = ["python3", "/app/app.py", "--query-id", "query_02", "--query", "Which release ships in Q3 FY27?"]
-output = "/app/output/query_02_output.json"
-keys = { answer = "str", citations = "list", source_url = "str", confidence = "number" }
+args = ["python3", "/app/app.py", "--find-id", "find_02", "--query", "Which release ships in Q3 FY27?"]
+output = "/app/output/find_02_output.json"
+keys = { answer = "str", source_urls = "list" }
 
 # GPU self-test. {samples} is a saved copy of a site (e.g. fixtures/site of this
 # repo); bench runs from the repo root against fixtures/tasks.json.
@@ -71,7 +71,7 @@ bench = ["python3", "-m", "wayfinder", "bench", "--tasks", "fixtures/tasks.json"
 
 [[gpu.case]]
 name = "query_01"
-args = ["python3", "/app/app.py", "--query-id", "query_01", "--query", "How much does the Team plan cost per month?",
+args = ["python3", "/app/app.py", "--find-id", "find_01", "--query", "How much does the Team plan cost per month?",
         "--corpus", "{samples}"]
-output = "/app/output/query_01_output.json"
-keys = { answer = "str", citations = "list", source_url = "str", confidence = "number" }
+output = "/app/output/find_01_output.json"
+keys = { answer = "str", source_urls = "list" }

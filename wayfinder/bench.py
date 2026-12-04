@@ -149,18 +149,18 @@ def run_bench(tasks_path: str, backend: str = "rules", transport: str = "offline
         t0 = time.monotonic()
         if via == "inproc":
             res = agent.run(task, deadline=time.monotonic() + budget, trace=trace)
-            out = res.to_output()
+            out = res.to_dict()
             method = res.method
         elif via == "server":
             from .client import solve_via_server
 
             res = solve_via_server(task, budget, on_trace=lambda k, d: trace(k, **d)) or Result(method="server-unavailable")
-            out, method = res.to_output(), res.method
+            out, method = res.to_dict(), res.method
         else:  # app: a real subprocess per question, exactly like the harness
             app = str(Path(__file__).resolve().parent.parent / "app" / "app.py")
             if not os.path.exists(app):
                 app = "/app/app.py"
-            cmd = [sys.executable, app, "--query-id", qid, "--query", t["question"], "--output-dir", out_tmp]
+            cmd = [sys.executable, app, "--find-id", qid, "--query", t["question"], "--output-dir", out_tmp]
             if url:
                 cmd += ["--url", url]
             if corpus:
@@ -175,7 +175,9 @@ def run_bench(tasks_path: str, backend: str = "rules", transport: str = "offline
                 with open(os.path.join(out_tmp, f"{qid}_output.json"), encoding="utf-8") as fh:
                     out = json.load(fh)
             except (OSError, ValueError):
-                out = {"answer": "", "citations": [], "malformed": True}
+                out = {"answer": "", "source_urls": [], "malformed": True}
+            if "citations" not in out:
+                out["citations"] = out.get("source_urls", [])
             method = "app.py"
         latency = time.monotonic() - t0
         sc = score_item(t.get("expected"), out.get("answer", ""), t.get("citations"), out.get("citations", []), base)

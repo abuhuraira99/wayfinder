@@ -14,7 +14,7 @@ the site, cleans and ranks what it reads, lets a model decide whether to answer 
 checks that the answer really appears on the cited page, and returns:
 
 ```json
-{"answer": "1 year", "citations": ["https://acme.example/pricing"], "source_url": "https://acme.example/pricing", "confidence": 0.85}
+{"answer": "1 year", "source_urls": ["https://acme.example/pricing"]}
 ```
 
 It is our entry for **AMD AI League, Match 4: Intelligent Web Information Retrieval**, packaged as a
@@ -32,7 +32,7 @@ usually wrong. Wayfinder treats the site as the only source of truth:
   that was actually fetched. Anything else is rejected, and the agent falls back or refuses.
 - **Cited by necessity.** It cites the page that holds the value, plus a second page only when the
   question cannot be tied to the answer without it (multi-hop). It never dumps every page it read.
-- **Refuses instead of guessing.** If the site does not say, the answer is `""` with `[]` citations.
+- **Refuses instead of guessing.** If the site does not say, the answer is `""` and `source_urls` is `[]`.
 - **Bounded.** At most ~12 pages, 3 model steps and ~25 seconds per question, with a provisional
   answer persisted to disk before the model is even called.
 
@@ -40,7 +40,7 @@ usually wrong. Wayfinder treats the site as the only source of truth:
 
 ```mermaid
 flowchart LR
-    H[harness / user] -->|"app.py --query-id q01 --query ... --url / --corpus"| A[app.py<br/>thin stdlib client]
+    H[harness / user] -->|"app.py --find-id find_01 --query ... --url / --corpus"| A[app.py<br/>thin stdlib client]
     A -->|placeholder JSON| O[(/app/output/q01_output.json)]
     A -->|unix socket, NDJSON| S[resident server<br/>model warm on GPU]
     A -.->|server down: local rules path| G
@@ -124,22 +124,25 @@ no build step and no CDN.
 
 ## Container contract
 
-Match 4's harness was never published in detail, so Wayfinder follows the container contract shared by
-Matches 2 and 3 and accepts every reasonable variation.
+Match 4's harness was never published in detail. The first release guessed it from Matches 2 and 3
+(`--query-id`, Match 3 output keys) and the grader could not find its answers. After grading, the
+organisers confirmed the real contract: the grader passes `--find-id`, and reads `answer` and a
+`source_urls` list from `/app/output/<find-id>_output.json`. Version 0.2.0 follows that contract and
+still accepts the older flags.
 
 | Item | Behaviour |
 |---|---|
 | Base image | `rocm/pytorch:rocm10.0_ubuntu26.04_py3.14_pytorch_release_2.13.0`, never squashed |
 | Container CMD | `python3 /app/server.py`: a supervisor that starts the resident server, restarts it on crash and never exits |
-| Question call | `python3 /app/app.py --query-id q01 --query "..." [--url URL] [--corpus DIR]` |
-| Aliases | question: `--query --question --task --prompt -q`; id: `--query-id --query_id --id --qid --task-id`; URL: `--url --start-url --website --site --base-url`; folder: `--corpus --pages --sites --web-root --root`; unknown flags (and their value) are ignored; a positional question or JSON object also works |
+| Question call | `python3 /app/app.py --find-id find_01 --query "..." [--url URL] [--corpus DIR]` |
+| Aliases | question: `--query --question --task --prompt -q --find`; id: `--find-id --query-id --id --qid --task-id`, any other `--…-id` flag, or the `FIND_ID` / `QUERY_ID` environment variables; URL: `--url --start-url --website --site --base-url`; folder: `--corpus --pages --sites --web-root --root`; unknown flags (and their value) are ignored; a positional question or JSON object also works |
 | Batch | `--input tasks.json` (list, `{"tasks": [...]}`) or `.jsonl`; one output file per item |
 | Index | `--index DIR` parses HTML/HTM/TXT/MD/JSON (per-file errors are skipped), persists the index, then waits for the model server to be ready |
-| Output | `/app/output/<id>_output.json` = `{"answer", "citations", "source_url", "confidence"}`; a missing id becomes `query` |
+| Output | `/app/output/<find-id>_output.json` = `{"answer": "...", "source_urls": ["..."]}`; `source_urls` is always a list, empty when there is no answer; a missing id becomes `query` |
 | Writes | a valid empty placeholder first, then provisional answers, then the final answer, each atomic (temp file + `os.replace`) |
 | Time | 25 s budget per call (`WAYFINDER_BUDGET`); a watchdog finalises the file whatever is still running; always exits 0 |
 | Network | with `--url`, fetches with 4 s timeouts and a 1.5 MB cap; with `--corpus`, the saved copy wins and nothing is fetched; if nothing is reachable the answer is empty, never recalled from model memory |
-| Citations | URLs when browsing live; corpus-relative paths when reading a saved copy (`source_url` is then the public URL if `--url` was also given) |
+| Sources | URLs when browsing live; with a saved copy and `--url`, the public URL of the answer page; with a saved copy alone, corpus-relative paths |
 | Answers | value only, complete; graded after uppercase, no whitespace, no `- . · _` |
 
 ## Results

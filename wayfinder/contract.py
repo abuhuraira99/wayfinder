@@ -14,13 +14,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 QUESTION_KEYS = ("query", "question", "task", "prompt", "q", "instruction", "ask", "text")
-ID_KEYS = ("query-id", "query_id", "queryid", "id", "qid", "task-id", "task_id", "taskid", "question-id",
-           "question_id", "item-id", "item_id", "name")
+ID_KEYS = ("find-id", "find_id", "findid", "query-id", "query_id", "queryid", "id", "qid", "task-id", "task_id",
+           "taskid", "question-id", "question_id", "item-id", "item_id", "name")
+ID_ENV = ("FIND_ID", "QUERY_ID", "TASK_ID")
 URL_KEYS = ("url", "start-url", "start_url", "starturl", "website", "site", "base-url", "base_url", "baseurl",
             "start", "homepage", "link", "page", "target", "target-url", "target_url", "domain")
 CORPUS_KEYS = ("corpus", "pages", "sites", "web-root", "web_root", "webroot", "root", "site-dir", "site_dir",
                "saved-site", "saved_site", "html-dir", "html_dir", "folder", "dir", "directory", "docs", "snapshot")
-INPUT_KEYS = ("input", "tasks", "batch", "input-file", "input_file", "questions", "queries", "task-file", "task_file")
+INPUT_KEYS = ("input", "tasks", "batch", "input-file", "input_file", "questions", "queries", "task-file", "task_file",
+              "find", "find-file", "find_file")
 INDEX_KEYS = ("index", "build-index", "build_index")
 OUTPUT_KEYS = ("output-dir", "output_dir", "outdir", "out-dir", "out_dir", "output", "out")
 BACKEND_KEYS = ("backend",)
@@ -93,6 +95,8 @@ def parse_args(argv: list[str]) -> Args:
             attr = _LOOKUP.get(nk)
             if attr is None and len(nk) == 1 and nk == "q":
                 attr = "question"
+            if attr is None and re.search(r"(^|[-_])id$", nk) and nk not in FLAG_ONLY:
+                attr = "qid"  # any other "...-id" flag the harness may use names the output file
             if attr is None:
                 if nk in FLAG_ONLY:
                     a.flags.add(nk)
@@ -152,6 +156,11 @@ def parse_args(argv: list[str]) -> Args:
         if a.question is None:
             a.question = a.input
         a.input = None
+    if a.qid in (None, ""):
+        for k in ID_ENV:
+            if os.environ.get(k):
+                a.qid = os.environ[k]
+                break
     # a URL passed as --corpus, or a folder passed as --url, is accepted either way
     if a.corpus and re.match(r"^https?://", a.corpus) and not a.url:
         a.url, a.corpus = a.corpus, None
@@ -202,7 +211,8 @@ def write_json_atomic(path: str, obj: dict) -> bool:
     return False
 
 
-EMPTY_OUTPUT = {"answer": "", "citations": [], "source_url": "", "confidence": 0.0}
+# The Match 4 grader reads exactly these two keys; source_urls is always a list.
+EMPTY_OUTPUT = {"answer": "", "source_urls": []}
 
 
 def load_task_file(path: str) -> list[dict]:

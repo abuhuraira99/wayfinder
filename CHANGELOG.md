@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses semantic versioning.
 
+## [0.2.0] - 2026-12-04
+
+### Changed
+- Output now matches the Match 4 grader: `/app/output/<find-id>_output.json` holds exactly
+  `{"answer": str, "source_urls": [str]}`. `source_urls` is always a list and is empty when there
+  is no answer. Citations, the single source URL and confidence stay available in the CLI, the
+  Studio and bench reports, but are no longer written to the graded file.
+
+### Fixed
+- `--find-id` was treated as an unknown flag, so every answer went to `query_output.json` and the
+  grader found nothing. It is now the primary id flag, along with `--find_id`, any other `--…-id`
+  flag, and the `FIND_ID` / `QUERY_ID` environment variables. `--query-id` still works.
+- `--find "<question>"` is read as the question (or as a task file when it names one).
+
 ## [0.1.0] - 2026-11-08
 
 ### Added
